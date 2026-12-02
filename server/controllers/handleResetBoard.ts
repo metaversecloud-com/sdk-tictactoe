@@ -21,6 +21,8 @@ import { defaultGameData, defaultGameText } from "../constants.js";
  * - Move sprites, finish line, crown are cleared regardless.
  */
 export const handleResetBoard = async (req: Request, res: Response) => {
+  // Set when the request is refused by a game rule, so it is logged as info and not as an error.
+  let rejection = "";
   try {
     const source =
       req.body && req.body.interactiveNonce ? req.body : req.query && req.query.interactiveNonce ? req.query : req.body;
@@ -63,7 +65,8 @@ export const handleResetBoard = async (req: Request, res: Response) => {
     const isStale = !lastInteraction || new Date(lastInteraction as any).getTime() < resetAllowedDate.getTime();
 
     if (!isAdmin && !isPlayer && !isGameOver && !isStale) {
-      throw new Error("Only current players, admins, or after 5 minutes of inactivity can reset the board");
+      rejection = "Only current players, admins, or after 5 minutes of inactivity can reset the board";
+      throw new Error(rejection);
     }
 
     await updateGameText(credentials, "Reset in progress...", `TicTacToe_gameText`);
@@ -152,6 +155,7 @@ export const handleResetBoard = async (req: Request, res: Response) => {
       error,
       functionName: "handleResetBoard",
       message: "Error resetting the board.",
+      reason: rejection || undefined,
       req,
       res,
     });

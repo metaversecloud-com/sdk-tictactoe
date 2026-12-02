@@ -25,6 +25,8 @@ import { GameDataType } from "../types/gameDataType.js";
  * moved"). handleClaimCell uses this to gate turns.
  */
 export const handlePlayerSelection = async (req: Request, res: Response) => {
+  // Set when the selection is refused by a game rule, so it is logged as info and not as an error.
+  let rejection = "";
   try {
     const symbol = (req.params.symbol as "x" | "o") || "x";
     const isPlayerX = symbol === "x";
@@ -82,6 +84,7 @@ export const handlePlayerSelection = async (req: Request, res: Response) => {
 
       if (!shouldUpdateGame) {
         await updateGameText(credentials, text, `TicTacToe_gameText`);
+        rejection = text;
         throw text;
       }
 
@@ -108,16 +111,20 @@ export const handlePlayerSelection = async (req: Request, res: Response) => {
         onCanvasText = `It's ${firstPlayer.displayName || ""}'s turn.`;
 
         world.triggerActivity({ type: WorldActivityType.GAME_ON, assetId: keyAssetId }).catch((error: any) => {
-          console.error("Error triggering GAME_ON activity:", error);
+          // 409 "Activity already set": the world already shows this activity.
+          if (error?.status === 409) return;
+          errorHandler({ error, functionName: "handlePlayerSelection", message: "Error triggering GAME_ON activity" });
         });
       } else {
-        world.triggerActivity({ type: WorldActivityType.GAME_WAITING, assetId: keyAssetId }).catch((error: any) =>
+        world.triggerActivity({ type: WorldActivityType.GAME_WAITING, assetId: keyAssetId }).catch((error: any) => {
+          // 409 "Activity already set": the world already shows this activity.
+          if (error?.status === 409) return;
           errorHandler({
             error,
             functionName: "handlePlayerSelection",
             message: "Error triggering GAME_WAITING activity",
-          }),
-        );
+          });
+        });
       }
 
       const analytics: Array<Record<string, any>> = [
@@ -165,6 +172,7 @@ export const handlePlayerSelection = async (req: Request, res: Response) => {
       error,
       functionName: "handlePlayerSelection",
       message: "Error handling player selection",
+      reason: rejection || undefined,
       req,
       res,
     });
