@@ -33,6 +33,8 @@ import {
  * ecosystem badges.
  */
 export const handleClaimCell = async (req: Request, res: Response) => {
+  // Set when the move is refused by a game rule, so it is logged as info and not as an error.
+  let rejection = "";
   try {
     const source =
       req.body && req.body.interactiveNonce ? req.body : req.query && req.query.interactiveNonce ? req.query : req.body;
@@ -63,7 +65,10 @@ export const handleClaimCell = async (req: Request, res: Response) => {
       turnCount,
     } = gameData;
 
-    if (isResetInProgress) throw new Error("Reset in progress.");
+    if (isResetInProgress) {
+      rejection = "Reset in progress.";
+      throw new Error(rejection);
+    }
 
     const updatedData: Record<string, any> = {
       isGameOver,
@@ -101,6 +106,8 @@ export const handleClaimCell = async (req: Request, res: Response) => {
 
       if (!shouldUpdateGame) {
         await updateGameText(credentials, text, `TicTacToe_gameText`);
+        // The turn message carries a player's name: log a fixed reason instead.
+        rejection = text.startsWith("It's ") ? "Not this player's turn." : text;
         throw text;
       }
 
@@ -311,6 +318,7 @@ export const handleClaimCell = async (req: Request, res: Response) => {
       error,
       functionName: "handleClaimCell",
       message: "Error making a move.",
+      reason: rejection || undefined,
       req,
       res,
     });
